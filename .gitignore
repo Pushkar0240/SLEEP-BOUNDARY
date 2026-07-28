@@ -1,0 +1,67 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Data directory (ANPHY DATA raw dataset files)
+ANPHY DATA/*
+!ANPHY DATA/.gitkeep
+
+# Output directories & processed artifacts
+output_fif/*
+!output_fif/.gitkeep
+boundary_plots/*
+!boundary_plots/.gitkeep
+models/*
+!models/.gitkeep
+output/
+
+# Data files & generated visual outputs
+*.edf
+*.EDF
+*.fif
+*.FIF
+*.vhdr
+*.vmrk
+*.eeg
+*.png
+*.jpg
+*.jpeg
+*.svg
+per_subject_error_report.csv
+loss_plot.png
+
+# IDE and OS specific files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Environment files
+venv/
+.venv/
+env/
+ENV/
+.env
