@@ -35,26 +35,22 @@ loss = fl(logits, targets)
 print(f"  Focal loss: {loss.item():.4f}")
 
 # --- Test boundary_detection.py ---
-from src.boundary_detection import BayesianChangePointDetector, BoundaryRefiner, BOCPDConfig
+from src.boundary_detection import BayesianChangePointDetector, BoundaryRefiner
 import numpy as np
 print("\nboundary_detection.py OK")
 
-det = BayesianChangePointDetector(hazard_rate=100)
+det = BayesianChangePointDetector(hazard_rate=1/100)
 sig = np.concatenate([np.random.randn(50), np.random.randn(50) + 3])
-r = det.detect(sig)
-print(f"  Run-length posterior shape: {r['run_length_posterior'].shape}")
+r, cp_probs = det.detect(sig)
+print(f"  Run-length posterior shape: {r.shape}")
 
-b = det.find_boundary(r["change_point_probs"], threshold=0.3)
+b = det.find_boundary(cp_probs, threshold=0.3)
 print(f"  Detected boundary at index: {b}")
 
 # Test BoundaryRefiner
-features = np.column_stack([
-    np.concatenate([np.random.randn(50), np.random.randn(50) + 2]),
-    np.concatenate([np.random.randn(50) * 0.5, np.random.randn(50) * 0.5 + 1.5]),
-])
-refiner = BoundaryRefiner(config=BOCPDConfig(hazard_rate=50, threshold=0.2, window_epochs=10))
+features = np.concatenate([np.random.randn(50), np.random.randn(50) + 2])
+refiner = BoundaryRefiner(detector=det, config={'window_size': 40})
 result = refiner.refine_boundary(features, coarse_boundary_epoch=50)
-print(f"  Refined boundary: {result['refined_boundary']}")
-print(f"  Window: [{result['window_start']}, {result['window_end']})")
+print(f"  Refined boundary: {result}")
 
 print("\nAll smoke tests passed!")
