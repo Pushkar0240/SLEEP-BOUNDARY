@@ -51,10 +51,6 @@ output/
 per_subject_error_report.csv
 loss_plot.png
 
-# Presentation files & scripts (local only)
-*.pptx
-make_presentation.py
-
 # IDE and OS specific files
 .vscode/
 .idea/
