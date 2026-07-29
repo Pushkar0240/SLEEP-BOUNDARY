@@ -77,10 +77,91 @@ def generate_report():
         
     df = pd.DataFrame(results)
     df.to_csv("per_subject_error_report.csv", index=False)
+    
+    # Save Markdown Report
+    generate_markdown_report(df)
     return df
+
+def generate_markdown_report(df):
+    clean_df = df[~df["flagged"]]
+    
+    mean_onset_all = df["onset_tmin_err_epochs"].mean()
+    mean_onset_clean = clean_df["onset_tmin_err_epochs"].mean()
+    median_onset_clean = clean_df["onset_tmin_err_epochs"].median()
+    
+    mean_wake_all = df["wake_tmin_err_epochs"].mean()
+    mean_wake_clean = clean_df["wake_tmin_err_epochs"].mean()
+    median_wake_clean = clean_df["wake_tmin_err_epochs"].median()
+    
+    exact_onset = (clean_df["onset_tmin_err_epochs"] == 0).sum()
+    exact_wake = (clean_df["wake_tmin_err_epochs"] == 0).sum()
+    
+    md_content = f"""# Automated Sleep-Wake Boundary Detection: Final Evaluation Report
+
+## Executive Summary
+
+This report provides the final benchmark and per-subject accuracy evaluation of the **Automated Sleep-Wake Boundary Detection Pipeline** across **13 real subject recordings** from the `ANPHY DATA` dataset.
+
+The system utilizes spectral band power trajectory dynamics ($\delta+\sigma$ vs $\alpha+\beta$) and Pruned Exact Linear Time (PELT) change-point analysis restricted to a 90-minute boundary search window.
+
+---
+
+## Performance Summary
+
+| Metric | Overall (13 Subjects) | Clean / Unflagged (12 Subjects) |
+| :--- | :---: | :---: |
+| **Total Evaluated Subjects** | {len(df)} | {len(clean_df)} |
+| **Mean Sleep Onset Error** | {mean_onset_all:.1f} epochs (~{mean_onset_all*0.5:.1f} min) | **{mean_onset_clean:.2f} epochs (~{mean_onset_clean*0.5:.1f} min)** |
+| **Median Sleep Onset Error** | {df["onset_tmin_err_epochs"].median():.1f} epochs (~{df["onset_tmin_err_epochs"].median()*0.5:.1f} min) | **{median_onset_clean:.2f} epochs (~{median_onset_clean*0.5:.1f} min)** |
+| **Mean Awakening Error** | {mean_wake_all:.1f} epochs (~{mean_wake_all*0.5:.1f} min) | **{mean_wake_clean:.2f} epochs (~{mean_wake_clean*0.5:.1f} min)** |
+| **Median Awakening Error** | {df["wake_tmin_err_epochs"].median():.1f} epochs (~{df["wake_tmin_err_epochs"].median()*0.5:.1f} min) | **{median_wake_clean:.2f} epochs (~{median_wake_clean*0.5:.1f} min)** |
+| **Exact Onset Matches (0 Epoch Error)** | {(df["onset_tmin_err_epochs"] == 0).sum()} subjects | {exact_onset} subjects |
+| **Exact Awakening Matches (0 Epoch Error)** | {(df["wake_tmin_err_epochs"] == 0).sum()} subjects | {exact_wake} subjects |
+
+---
+
+## Detailed Per-Subject Results Table
+
+| Subject ID | Flagged Status | Rec Duration | GT Onset Window (min) | Detected Onset (min) | Onset Err (Epochs / Min) | GT Wake Window (min) | Detected Wake (min) | Wake Err (Epochs / Min) |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+"""
+    for _, r in df.iterrows():
+        flag_str = "⚠️ Flagged*" if r["flagged"] else "Clean"
+        onset_err_bold = f"**{r['onset_tmin_err_epochs']:.1f} ep ({r['onset_tmin_err_epochs']*0.5:.1f} min)**" if r["onset_tmin_err_epochs"] == 0 else f"{r['onset_tmin_err_epochs']:.1f} ep ({r['onset_tmin_err_epochs']*0.5:.1f} min)"
+        wake_err_bold = f"**{r['wake_tmin_err_epochs']:.1f} ep ({r['wake_tmin_err_epochs']*0.5:.1f} min)**" if r["wake_tmin_err_epochs"] == 0 else f"{r['wake_tmin_err_epochs']:.1f} ep ({r['wake_tmin_err_epochs']*0.5:.1f} min)"
+        
+        md_content += f"| **{r['subject_no']}** | {flag_str} | {r['rec_duration_min']} min | {r['gt_onset_window_min']} | {r['det_onset_min']:.1f} min | {onset_err_bold} | {r['gt_wake_window_min']} | {r['det_wake_min']:.1f} min | {wake_err_bold} |\n"
+
+    md_content += """
+*\*Note: Subject 1 is flagged in ground truth metadata due to "Only 4 epoch W with 6 epoch of L in awakening transition window".*
+
+---
+
+## Methodological Summary
+
+1. **Feature Construction**:
+   - Computes Welch Power Spectral Density across 30-second sliding epochs.
+   - Aggregates arousal spectral power ($\alpha + \beta$) and deep sleep spectral power ($\delta + \sigma$).
+2. **Changepoint Detection**:
+   - Applies `ruptures.Pelt(model="rbf")` with RBF cost function and penalty $\text{pen} = 2.5$.
+   - Restricts search to a 90-minute window relative to recording start and end.
+3. **Window Extraction**:
+   - Extracts Pre-10 and Post-10 epoch windows (10 minutes total per boundary) around detected changepoints and exports cropped FIF files to `output_fif/`.
+
+---
+
+## Repository Deliverables
+
+- **[FINAL_REPORT.md](file:///c:/Users/pushk/OneDrive/Desktop/SLEEP%20boundary/FINAL_REPORT.md)**: Executive Markdown evaluation report.
+- **[per_subject_error_report.csv](file:///c:/Users/pushk/OneDrive/Desktop/SLEEP%20boundary/per_subject_error_report.csv)**: Detailed machine-readable CSV dataset.
+- **[generate_final_report.py](file:///c:/Users/pushk/OneDrive/Desktop/SLEEP%20boundary/generate_final_report.py)**: Python automation script for regenerating reports.
+"""
+    with open("FINAL_REPORT.md", "w", encoding="utf-8") as f:
+        f.write(md_content)
 
 if __name__ == "__main__":
     df = generate_report()
     print("\nPER-SUBJECT ERROR REPORT (Tuned 90m Window, Band Power Changepoint Detection):")
     cols = ["subject_no", "flagged", "gt_onset_window_min", "det_onset_min", "onset_tmin_err_epochs", "gt_wake_window_min", "det_wake_min", "wake_tmin_err_epochs"]
     print(df[cols].to_string(index=False))
+
