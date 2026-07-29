@@ -30,7 +30,8 @@ ANPHY DATA/*
 # Output directories & processed artifacts
 output_fif/*
 !output_fif/.gitkeep
-boundary_plots/*
+!boundary_plots/
+!boundary_plots/*.png
 !boundary_plots/.gitkeep
 models/*
 !models/.gitkeep
@@ -44,7 +45,6 @@ output/
 *.vhdr
 *.vmrk
 *.eeg
-*.png
 *.jpg
 *.jpeg
 *.svg
