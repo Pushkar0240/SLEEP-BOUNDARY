@@ -4,13 +4,14 @@ from typing import List, Dict, Tuple
 
 @dataclass
 class PathConfig:
-    data_dir: str = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ANPHY DATA")
-    raw_edf_dir: str = os.path.join(data_dir, "raw_edf")
-    annotations_dir: str = os.path.join(data_dir, "annotations")
-    boundary_info_path: str = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "extraction of sleep wake transition window.xlsx")
-    output_dir: str = "output"
-    model_save_dir: str = os.path.join(output_dir, "models")
-    results_dir: str = os.path.join(output_dir, "results")
+    project_root: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    data_dir: str = os.path.join(project_root, "data", "raw")
+    processed_dir: str = os.path.join(project_root, "data", "processed")
+    boundary_info_path: str = os.path.join(project_root, "data", "ground_truth", "extraction of sleep wake transition window.xlsx")
+    output_dir: str = os.path.join(project_root, "outputs")
+    predictions_dir: str = os.path.join(output_dir, "predictions")
+    model_save_dir: str = os.path.join(project_root, "models")
+    results_dir: str = os.path.join(output_dir, "figures")
 
 @dataclass
 class PreprocessingConfig:

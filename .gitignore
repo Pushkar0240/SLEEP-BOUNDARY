@@ -26,10 +26,18 @@ htmlcov/
 # Data directory (ANPHY DATA raw dataset files)
 ANPHY DATA/*
 !ANPHY DATA/.gitkeep
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
 
 # Output directories & processed artifacts
 output_fif/*
 !output_fif/.gitkeep
+outputs/*
+!outputs/.gitkeep
+!outputs/figures/
+!outputs/predictions/
 !boundary_plots/
 !boundary_plots/*.png
 !boundary_plots/.gitkeep

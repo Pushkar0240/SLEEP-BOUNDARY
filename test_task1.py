@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import mne
 
-from extract_transition_windows import load_boundaries, find_subject_edf
+from scripts.extract_transition_windows import load_boundaries, find_subject_edf
 from ml_boundary_detection import epoch_band_powers, detect_subject_windows, BANDS, EPOCH_LEN_SEC
 
 RAW_DIR = Path("ANPHY DATA")

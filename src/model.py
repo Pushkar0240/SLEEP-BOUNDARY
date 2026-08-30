@@ -243,7 +243,8 @@ class SleepBoundaryDetector(nn.Module):
         
         # Multiply by 2 because BiLSTM is bidirectional
         self.hidden2tag = nn.Linear(hidden_size * 2, self.num_tags)
-        self.crf = CRFLayer(self.num_tags)
+        self.crf_sleep_onset = CRFLayer(self.num_tags)
+        self.crf_awakening = CRFLayer(self.num_tags)
         
     def _extract_features(self, x: torch.Tensor) -> torch.Tensor:
         # x: [B, L, C] -> CNN expects [B, C, L]
@@ -257,27 +258,55 @@ class SleepBoundaryDetector(nn.Module):
         emissions = self.hidden2tag(x) # [B, L, num_tags]
         return emissions
         
-    def forward(self, x: torch.Tensor, tags: Optional[torch.Tensor] = None, mask: Optional[torch.Tensor] = None):
+    def forward(self, x: torch.Tensor, transition_types: Optional[List[str]] = None, tags: Optional[torch.Tensor] = None, mask: Optional[torch.Tensor] = None):
         """
         If tags is provided, returns CRF loss.
         Else, returns decoded sequence.
         """
         emissions = self._extract_features(x)
+        B = x.size(0)
+        if transition_types is None:
+            transition_types = ['wake_to_sleep'] * B
         
         if tags is not None:
-            return self.crf(emissions, tags, mask)
+            total_loss = 0.0
+            for b in range(B):
+                b_emissions = emissions[b:b+1]
+                b_tags = tags[b:b+1]
+                b_mask = mask[b:b+1] if mask is not None else None
+                t_type = transition_types[b]
+                
+                if t_type == 'wake_to_sleep':
+                    loss = self.crf_sleep_onset(b_emissions, b_tags, b_mask)
+                else:
+                    loss = self.crf_awakening(b_emissions, b_tags, b_mask)
+                total_loss += loss
+            return total_loss / B
         else:
-            return self.crf.decode(emissions, mask)
+            all_preds = []
+            for b in range(B):
+                b_emissions = emissions[b:b+1]
+                b_mask = mask[b:b+1] if mask is not None else None
+                t_type = transition_types[b]
+                
+                if t_type == 'wake_to_sleep':
+                    pred = self.crf_sleep_onset.decode(b_emissions, b_mask)[0]
+                else:
+                    pred = self.crf_awakening.decode(b_emissions, b_mask)[0]
+                all_preds.append(pred)
+            return all_preds
             
-    def predict_boundary(self, x: torch.Tensor, mask: Optional[torch.Tensor] = None) -> List[int]:
+    def predict_boundary(self, x: torch.Tensor, transition_types: Optional[List[str]] = None, mask: Optional[torch.Tensor] = None) -> List[int]:
         """
         Run forward pass and find the state transition point (e.g., Wake to Sleep).
         Returns the index of the first state transition.
         Assumes Wake state is 0.
         """
+        if transition_types is None:
+            transition_types = ['wake_to_sleep'] * x.size(0)
         self.eval()
         with torch.no_grad():
-            preds = self.forward(x, mask=mask)
+            preds = self.forward(x, transition_types=transition_types, mask=mask)
             
         boundaries = []
         for pred in preds:

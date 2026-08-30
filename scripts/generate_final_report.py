@@ -11,7 +11,15 @@ import numpy as np
 import pandas as pd
 import mne
 
-from extract_transition_windows import load_boundaries, find_subject_edf
+import sys
+import os
+from pathlib import Path
+
+project_root = Path(__file__).resolve().parent.parent
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
+
+from scripts.extract_transition_windows import load_boundaries, find_subject_edf
 from ml_boundary_detection import epoch_band_powers, detect_subject_windows, evaluate_subject, EPOCH_LEN_SEC
 
 RAW_DIR = Path("ANPHY DATA")

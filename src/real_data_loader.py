@@ -20,7 +20,7 @@ class RealSleepDataset(Dataset):
         labels = torch.tensor(item['labels'], dtype=torch.long)
         return features, labels, item['subject_id'], item['transition_type'], item['start_time'], item['end_time'], item['manual_marker']
 
-def process_subject_edf(subject_id, edf_path, start_time, end_time, manual_marker):
+def process_subject_edf(subject_id, edf_path, start_time, end_time, manual_marker, transition_type='sleep_to_wake'):
     print(f"Loading EDF: {edf_path}")
     raw = mne.io.read_raw_edf(edf_path, preload=False, verbose=False)
     
@@ -83,7 +83,7 @@ def process_subject_edf(subject_id, edf_path, start_time, end_time, manual_marke
         'features': features,
         'labels': labels,
         'subject_id': subject_id,
-        'transition_type': 'AW',
+        'transition_type': transition_type,
         'start_time': start_time,
         'end_time': end_time,
         'manual_marker': manual_marker
@@ -93,8 +93,13 @@ def get_real_data_loader(config, val_subject="EPCTL29"):
     print("Generating real multi-subject data loader...")
     
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    excel_path = os.path.join(project_root, "extraction of sleep wake transition window.xlsx")
     
+    excel_path = getattr(getattr(config, 'paths', None), 'boundary_info_path', None)
+    if not excel_path or not os.path.exists(excel_path):
+        excel_path = os.path.join(project_root, "data", "ground_truth", "extraction of sleep wake transition window.xlsx")
+    if not os.path.exists(excel_path):
+        excel_path = os.path.join(project_root, "extraction of sleep wake transition window.xlsx")
+        
     boundary_info = load_boundary_data(excel_path)
     
     train_data = []
@@ -103,14 +108,19 @@ def get_real_data_loader(config, val_subject="EPCTL29"):
     
     subjects = ['EPCTL01', 'EPCTL02', 'EPCTL04', 'EPCTL05', 'EPCTL10', 'EPCTL11', 'EPCTL17', 'EPCTL20', 'EPCTL22', 'EPCTL23', 'EPCTL24', 'EPCTL28', 'EPCTL29']
     
-    for subj in subjects:
+    anphy_data_dir = getattr(getattr(config, 'paths', None), 'data_dir', None)
+    if not anphy_data_dir or not os.path.exists(anphy_data_dir):
+        anphy_data_dir = os.path.join(project_root, "data", "raw")
+    if not os.path.exists(anphy_data_dir):
         anphy_data_dir = os.path.join(project_root, "ANPHY DATA")
+
+    for subj in subjects:
         import glob
         edf_search = glob.glob(os.path.join(anphy_data_dir, subj, "**", "*.edf"), recursive=True)
         if edf_search:
             edf_path = edf_search[0]
         else:
-            print(f"WARNING: Could not find EDF for {subj}. Skipping.")
+            print(f"WARNING: Could not find EDF for {subj} in {anphy_data_dir}. Skipping.")
             continue
             
         subj_info = next((item for item in boundary_info if item["subject_id"] == subj), None)
@@ -119,22 +129,37 @@ def get_real_data_loader(config, val_subject="EPCTL29"):
             continue
             
         # Use Awakening Window for testing transition
-        start_time = subj_info.get('aw_window_start')
-        end_time = subj_info.get('aw_window_end')
-        manual_marker = subj_info.get('aw_marker')
+        aw_start = subj_info.get('aw_window_start')
+        aw_end = subj_info.get('aw_window_end')
+        aw_marker = subj_info.get('aw_marker')
         
-        if pd.isna(start_time) or pd.isna(end_time) or pd.isna(manual_marker):
-            print(f"WARNING: Missing AW timestamps for {subj}. Skipping.")
-            continue
-            
-        try:
-            extracted = process_subject_edf(subj, edf_path, start_time, end_time, manual_marker)
-            if subj == val_subject:
-                val_data.append(extracted)
-            else:
-                train_data.append(extracted)
-        except Exception as e:
-            print(f"Failed to process {subj}: {e}")
+        if not (pd.isna(aw_start) or pd.isna(aw_end) or pd.isna(aw_marker)):
+            try:
+                extracted = process_subject_edf(subj, edf_path, aw_start, aw_end, aw_marker, transition_type='sleep_to_wake')
+                if subj == val_subject:
+                    val_data.append(extracted)
+                else:
+                    train_data.append(extracted)
+            except Exception as e:
+                print(f"Failed to process AW for {subj}: {e}")
+        else:
+            print(f"WARNING: Missing AW timestamps for {subj}. Skipping AW.")
+
+        so_start = subj_info.get('so_window_start')
+        so_end = subj_info.get('so_window_end')
+        so_marker = subj_info.get('so_marker')
+        
+        if not (pd.isna(so_start) or pd.isna(so_end) or pd.isna(so_marker)):
+            try:
+                extracted = process_subject_edf(subj, edf_path, so_start, so_end, so_marker, transition_type='wake_to_sleep')
+                if subj == val_subject:
+                    val_data.append(extracted)
+                else:
+                    train_data.append(extracted)
+            except Exception as e:
+                print(f"Failed to process SO for {subj}: {e}")
+        else:
+            print(f"WARNING: Missing SO timestamps for {subj}. Skipping SO.")
             
     train_dataset = RealSleepDataset(train_data)
     val_dataset = RealSleepDataset(val_data)

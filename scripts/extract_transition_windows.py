@@ -85,7 +85,20 @@ def parse_subject_no(val):
 
 
 def load_boundaries(xlsx_path: str) -> pd.DataFrame:
-    raw_df = pd.read_excel(xlsx_path)
+    p = Path(xlsx_path)
+    if not p.exists():
+        # Check standard project locations
+        proj_root = Path(__file__).resolve().parent.parent
+        alt_paths = [
+            proj_root / "data" / "ground_truth" / "extraction of sleep wake transition window.xlsx",
+            proj_root / "extraction of sleep wake transition window.xlsx",
+            proj_root / "data" / "ground_truth" / p.name,
+        ]
+        for alt in alt_paths:
+            if alt.exists():
+                p = alt
+                break
+    raw_df = pd.read_excel(p)
     raw_df = raw_df.dropna(subset=["Subject no"])
     # Keep only rows that actually look like "12" or "26*" -- drops the
     # trailing legend/footnote row (e.g. "* LIL ODD SIGNAL (F4)27") that
@@ -137,20 +150,29 @@ def find_subject_edf(raw_dir: Path, subject_no: int) -> Path:
     ANPHY-Sleep ships one folder per subject (e.g. EPCTL01/ or sub-01/) containing
     the combined PSG+HD-EEG EDF+D file.
     """
-    candidates = (
-        list(raw_dir.glob(f"EPCTL{subject_no:02d}/*.edf"))
-        + list(raw_dir.glob(f"*EPCTL{subject_no:02d}*/*.edf"))
-        + list(raw_dir.glob(f"sub-{subject_no:02d}/*.edf"))
-        + list(raw_dir.glob(f"sub-{subject_no}/*.edf"))
-        + list(raw_dir.glob(f"sub{subject_no:02d}*.edf"))
-        + list(raw_dir.glob(f"*{subject_no:02d}*/*.edf"))
-        + list(raw_dir.glob(f"*{subject_no:02d}*.edf"))
-    )
-    if not candidates:
-        raise FileNotFoundError(
-            f"No EDF found for subject {subject_no} under {raw_dir} "
-            "-- check the folder layout and update find_subject_edf()."
+    raw_dirs_to_check = [raw_dir]
+    proj_root = Path(__file__).resolve().parent.parent
+    for alt_d in [proj_root / "ANPHY DATA", proj_root / "data" / "raw"]:
+        if alt_d.exists() and alt_d not in raw_dirs_to_check:
+            raw_dirs_to_check.append(alt_d)
+
+    for d in raw_dirs_to_check:
+        candidates = (
+            list(d.glob(f"EPCTL{subject_no:02d}/*.edf"))
+            + list(d.glob(f"*EPCTL{subject_no:02d}*/*.edf"))
+            + list(d.glob(f"sub-{subject_no:02d}/*.edf"))
+            + list(d.glob(f"sub-{subject_no}/*.edf"))
+            + list(d.glob(f"sub{subject_no:02d}*.edf"))
+            + list(d.glob(f"*{subject_no:02d}*/*.edf"))
+            + list(d.glob(f"*{subject_no:02d}*.edf"))
         )
+        if candidates:
+            return candidates[0]
+            
+    raise FileNotFoundError(
+        f"No EDF found for subject {subject_no} under {raw_dir} "
+        "-- check the folder layout and update find_subject_edf()."
+    )
     return candidates[0]
 
 
@@ -220,10 +242,12 @@ def main():
         if onset_win is not None:
             # Option A: MNE .fif (keeps channel/montage metadata, easiest for
             # further MNE-based spectral/traveling-wave analysis)
+            onset_win.info['description'] = 'wake_to_sleep'
             onset_win.save(subj_out / "onset_transition_raw.fif", overwrite=True)
             print(f"[subject {sid}] onset window: {row['onset_tmin_sec']}-"
                   f"{row['onset_tmax_sec']} s -> {subj_out/'onset_transition_raw.fif'}")
         if wake_win is not None:
+            wake_win.info['description'] = 'sleep_to_wake'
             wake_win.save(subj_out / "awakening_transition_raw.fif", overwrite=True)
             print(f"[subject {sid}] awakening window: {row['wake_tmin_sec']}-"
                   f"{row['wake_tmax_sec']} s -> {subj_out/'awakening_transition_raw.fif'}")

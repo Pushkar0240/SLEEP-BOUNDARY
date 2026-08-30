@@ -6,11 +6,14 @@ using crop_window() from extract_transition_windows.py.
 """
 
 import time
+import sys
 from pathlib import Path
-import pandas as pd
-import mne
 
-from extract_transition_windows import crop_window, find_subject_edf
+project_root = Path(__file__).resolve().parent.parent
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
+
+from scripts.extract_transition_windows import crop_window, find_subject_edf
 from ml_boundary_detection import epoch_band_powers, detect_subject_windows
 
 RAW_DIR = Path("ANPHY DATA")

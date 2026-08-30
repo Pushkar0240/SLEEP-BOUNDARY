@@ -77,10 +77,15 @@ class BayesianChangePointDetector:
             
         return R[1:, :], change_point_probs
 
-    def find_boundary(self, change_point_probs: np.ndarray, threshold: float = 0.5) -> int:
+    def find_boundary(self, change_point_probs: np.ndarray, threshold: float = 0.5, 
+                      coarse_idx: int = -1, subject_id: str = "Unknown", transition_type: str = "Unknown") -> int:
         """
-        Find the most likely boundary time point based on change point probabilities.
+        Find the most likely boundary time point based on change point probabilities,
+        using peak finding and fallback rules for competing peaks.
         """
+        import scipy.signal
+        import logging
+        
         # Exclude very early or very late change points to avoid edge artifacts
         margin = int(len(change_point_probs) * 0.1)
         
@@ -93,13 +98,38 @@ class BayesianChangePointDetector:
         if len(valid_probs) == 0:
             return -1
             
-        max_prob_idx = np.argmax(valid_probs)
-        max_prob = valid_probs[max_prob_idx]
+        # Find peaks with minimum prominence
+        peaks, properties = scipy.signal.find_peaks(valid_probs, prominence=0.05)
         
-        if max_prob >= threshold:
-            return int(max_prob_idx + margin)
-        else:
+        if len(peaks) == 0:
+            # Fallback to naive argmax if no peaks found
+            max_prob_idx = np.argmax(valid_probs)
+            if valid_probs[max_prob_idx] >= threshold:
+                return int(max_prob_idx + margin)
             return -1
+            
+        # Filter peaks by threshold
+        valid_peaks = [p for p in peaks if valid_probs[p] >= threshold]
+        if not valid_peaks:
+            return -1
+            
+        if len(valid_peaks) == 1:
+            return int(valid_peaks[0] + margin)
+            
+        # Multiple competing peaks
+        max_prob = max(valid_probs[p] for p in valid_peaks)
+        competing_peaks = [p for p in valid_peaks if valid_probs[p] >= max_prob * 0.8]
+        
+        if len(competing_peaks) > 1:
+            print(f"WARNING: Fallback triggered for {subject_id} ({transition_type}): {len(competing_peaks)} competing peaks.")
+            
+        if coarse_idx != -1:
+            adj_coarse_idx = coarse_idx - margin
+            best_peak = min(competing_peaks, key=lambda p: abs(p - adj_coarse_idx))
+        else:
+            best_peak = max(competing_peaks, key=lambda p: valid_probs[p])
+            
+        return int(best_peak + margin)
 
 class BoundaryRefiner:
     """
@@ -110,7 +140,8 @@ class BoundaryRefiner:
         # Default window size for refinement (e.g. 300 epochs/seconds around coarse boundary)
         self.window_size = config.get('window_size', 300)
         
-    def refine_boundary(self, feature_sequence: np.ndarray, coarse_boundary_epoch: int) -> int:
+    def refine_boundary(self, feature_sequence: np.ndarray, coarse_boundary_epoch: int,
+                        subject_id: str = "Unknown", transition_type: str = "Unknown") -> int:
         """
         Given the coarse boundary from Stage 1 and the feature sequence, apply BOCPD 
         to find the exact boundary within a window around the coarse boundary.
@@ -118,6 +149,8 @@ class BoundaryRefiner:
         Args:
             feature_sequence: 1D array of a specific spectral feature (e.g. gamma slopes)
             coarse_boundary_epoch: integer index of the coarse boundary
+            subject_id: string identifier for the subject
+            transition_type: string type of transition
             
         Returns:
             Refined boundary index in the original sequence
@@ -138,7 +171,11 @@ class BoundaryRefiner:
             
         _, cp_probs = self.detector.detect(windowed_signal)
         # Use a slightly lower threshold for refinement as we know a boundary exists here
-        local_boundary = self.detector.find_boundary(cp_probs, threshold=0.1)
+        relative_coarse_idx = coarse_boundary_epoch - start_idx
+        local_boundary = self.detector.find_boundary(
+            cp_probs, threshold=0.1, coarse_idx=relative_coarse_idx,
+            subject_id=subject_id, transition_type=transition_type
+        )
         
         if local_boundary != -1:
             return start_idx + local_boundary

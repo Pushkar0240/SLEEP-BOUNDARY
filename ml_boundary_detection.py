@@ -54,7 +54,13 @@ import pandas as pd
 import mne
 import ruptures as rpt
 
-from extract_transition_windows import load_boundaries  # reuse your existing parser
+import sys
+from pathlib import Path
+proj_root = Path(__file__).resolve().parent
+if str(proj_root) not in sys.path:
+    sys.path.insert(0, str(proj_root))
+
+from scripts.extract_transition_windows import load_boundaries  # reuse your existing parser
 
 EPOCH_LEN_SEC = 30
 BANDS = {
