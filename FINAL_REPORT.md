@@ -59,7 +59,7 @@ Performance metrics are evaluated across all 13 dataset subjects, as well as on 
 | **Mean Awakening Error** | 28.80 epochs (~14.40 min) | **23.67 epochs (~11.84 min)** |
 | **Median Awakening Error** | 22.00 epochs (~11.00 min) | **16.50 epochs (~8.25 min)** |
 | **Exact Onset Matches (0 Epoch Error)** | 2 subjects (Subj 24, 29) | 2 subjects (Subj 24, 29) |
-| **Exact Awakening Matches (0 Epoch Error)** | 4 subjects (Subj 2, 11, 22, 24) | 4 subjects (Subj 2, 11, 22, 24) |
+| **Exact Awakening Matches (0 Epoch Error)** | 4 subjects (Subj 02, 11, 22, 24) | 4 subjects (Subj 02, 11, 22, 24) |
 
 ---
 

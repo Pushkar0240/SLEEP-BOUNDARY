@@ -104,7 +104,7 @@ def generate_markdown_report(df):
     exact_onset = (clean_df["onset_tmin_err_epochs"] == 0).sum()
     exact_wake = (clean_df["wake_tmin_err_epochs"] == 0).sum()
     
-    md_content = f"""# Automated Sleep-Wake Boundary Detection: Final Evaluation Report
+    md_content = rf"""# Automated Sleep-Wake Boundary Detection: Final Evaluation Report
 
 ## Executive Summary
 
